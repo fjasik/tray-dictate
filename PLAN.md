@@ -2,7 +2,9 @@
 
 A Windows tray app for dictation. Press **F7**, talk, and ElevenLabs transcribes it with proper punctuation. Text goes into a window or terminal pane you picked, one phrase at a time, while you keep using the mouse and keyboard elsewhere.
 
-Status: **planning, no code yet.** Open items are marked **Q:**.
+Status (2026-12-11): **v1.0.0. Phases 0–6 are implemented**; see §12 and the git tags. Open items are marked **Q:**.
+
+Known gaps: reconnect-after-drop isn't covered by an automated test; "new paragraph" shows as a single line break in Claude Code's input box; clipboard delivery into a focused non-terminal window hasn't been verified end to end.
 
 ---
 

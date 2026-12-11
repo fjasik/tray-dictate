@@ -10,7 +10,8 @@ static class Program
     {
         if (args.Contains("--print-default-config"))
         {
-            Console.Out.Write(ConfigWriter.DefaultFile());
+            using var stdout = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+            stdout.Write(ConfigWriter.DefaultFile());
             return 0;
         }
 
