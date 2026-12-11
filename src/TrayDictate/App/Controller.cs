@@ -1,0 +1,134 @@
+using TrayDictate.Audio;
+using TrayDictate.Config;
+using TrayDictate.Delivery;
+using TrayDictate.Platform;
+using TrayDictate.Text;
+using TrayDictate.Ui;
+
+namespace TrayDictate.App;
+
+enum DictationState { Idle, Starting, Recording, Finishing }
+
+/// <summary>The dictation state machine. Runs on the UI thread; never more than one session at a time.</summary>
+sealed class Controller
+{
+    readonly TrayUi _tray;
+    readonly Func<Settings> _settings;
+    readonly SynchronizationContext _ui;
+    readonly TargetResolver _targets;
+    DictationSession? _session;
+
+    public DictationState State { get; private set; } = DictationState.Idle;
+    public event Action? ApiKeyNeeded;
+
+    public Controller(TrayUi tray, Func<Settings> settings, SynchronizationContext ui, TargetResolver targets)
+    {
+        _tray = tray;
+        _settings = settings;
+        _ui = ui;
+        _targets = targets;
+    }
+
+    public void DictateKeyDown()
+    {
+        if (_settings().HoldMode) { if (State == DictationState.Idle) _ = StartAsync(); }
+        else if (State == DictationState.Idle) _ = StartAsync();
+        else if (State is DictationState.Recording or DictationState.Starting) _ = StopAsync();
+    }
+
+    public void DictateKeyUp()
+    {
+        if (_settings().HoldMode && State is DictationState.Recording or DictationState.Starting) _ = StopAsync();
+    }
+
+    async Task StartAsync()
+    {
+        var settings = _settings();
+        var (key, _) = CredentialStore.Lookup();
+        if (key == null)
+        {
+            ApiKeyNeeded?.Invoke();
+            return;
+        }
+
+        var target = _targets.Resolve(settings);
+        State = DictationState.Starting;
+        _tray.SetState(TrayState.Recording, "connecting…");
+        _tray.SetTargetLabel(target.Label);
+
+        DictationSession session;
+        try
+        {
+            var audioFile = Environment.GetEnvironmentVariable("TRAYDICTATE_TEST_AUDIO");
+            IAudioSource audio = audioFile != null ? new WavFileSource(audioFile) : new MicrophoneSource(settings.Microphone);
+            session = new DictationSession(settings, key, audio, target, new TextProcessor(), _ui);
+        }
+        catch (InvalidOperationException e)
+        {
+            Fail(e.Message);
+            return;
+        }
+
+        _session = session;
+        session.Partial += text => _tray.SetLiveText(text);
+        session.Text += outputs => Deliver(session.Target, outputs);
+        session.EndedBySelf += (reason, error) =>
+        {
+            if (_session != session) return;
+            Finish(session);
+            if (error) Fail(reason);
+            else _tray.Balloon(reason);
+        };
+
+        try
+        {
+            Log.Info($"dictation started → {target.Label}");
+            await session.StartAsync();
+            if (_session == session && State == DictationState.Starting)
+            {
+                State = DictationState.Recording;
+                _tray.SetState(TrayState.Recording);
+            }
+        }
+        catch (Exception e) when (e is Stt.ScribeException or OperationCanceledException)
+        {
+            await session.StopAsync();
+            if (_session != session) return;
+            Finish(session);
+            Fail(e is Stt.ScribeException se ? se.Message : "ElevenLabs didn't answer in time.");
+        }
+    }
+
+    async Task StopAsync()
+    {
+        var session = _session;
+        if (session == null) return;
+        State = DictationState.Finishing;
+        _tray.SetState(TrayState.Finishing);
+        await session.StopAsync();
+        if (_session == session) Finish(session);
+    }
+
+    void Finish(DictationSession session)
+    {
+        _session = null;
+        State = DictationState.Idle;
+        _tray.SetState(TrayState.Idle);
+        Log.Info("dictation stopped");
+    }
+
+    void Deliver(ITarget target, IReadOnlyList<Output> outputs)
+    {
+        if (outputs.Count == 0) return;
+        if (target.Deliver(outputs)) return;
+        _targets.Fallback(target, outputs);
+    }
+
+    void Fail(string message)
+    {
+        Log.Warn(message);
+        State = DictationState.Idle;
+        _tray.SetState(TrayState.Error, message);
+        _tray.Balloon(message, error: true);
+    }
+}

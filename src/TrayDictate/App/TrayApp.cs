@@ -1,15 +1,20 @@
+using Microsoft.Win32;
 using System.Windows.Forms;
 using TrayDictate.Config;
+using TrayDictate.Delivery;
+using TrayDictate.Input;
 using TrayDictate.Platform;
 using TrayDictate.Ui;
 
 namespace TrayDictate.App;
 
-/// <summary>Application root: owns the tray, the config and (from Phase 2) the dictation controller.</summary>
+/// <summary>Application root: owns the tray, the config, the hotkeys and the dictation controller.</summary>
 sealed class TrayApp : ApplicationContext
 {
     readonly TrayUi _tray;
     readonly ConfigManager _config;
+    readonly HotkeyHook _hotkeys;
+    readonly Controller _controller;
     ApiKeyForm? _keyForm;
 
     public TrayApp(SingleInstance instance)
@@ -22,9 +27,19 @@ sealed class TrayApp : ApplicationContext
         instance.OnPinged(() => ui.Post(_ => _tray.Balloon("TrayDictate is already running. Right-click this icon for options."), null));
 
         _config = new ConfigManager(ui);
+        _hotkeys = new HotkeyHook(ui);
+        var targets = new TargetResolver(_tray, () => _config.Current);
+        _controller = new Controller(_tray, () => _config.Current, ui, targets);
+        _controller.ApiKeyNeeded += ShowApiKeyDialog;
+
         _config.Problem += (message, error) => _tray.Balloon(message, error);
         _config.Changed += Apply;
         _config.Start();
+
+        try { _hotkeys.Install(); }
+        catch (InvalidOperationException e) { Log.Error("hotkeys", e); _tray.Balloon(e.Message, error: true); }
+        // Windows can silently drop low-level hooks across sleep; put them back on resume.
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         if (_config.Current.PinTrayIcon) _ = TrayPromotion.PromoteAsync();
         if (CredentialStore.Lookup().Key == null) ui.Post(_ => ShowApiKeyDialog(), null);
@@ -35,6 +50,18 @@ sealed class TrayApp : ApplicationContext
         Log.IncludeTranscripts = settings.LogTranscripts;
         try { Autostart.Apply(settings.StartWithWindows); }
         catch (Exception e) { Log.Error("autostart update failed", e); }
+
+        _hotkeys.Clear();
+        _hotkeys.Bind(settings.DictateKey, _controller.DictateKeyDown, _controller.DictateKeyUp);
+        Log.Info($"hotkeys: dictate={settings.DictateKey} ({(settings.HoldMode ? "hold" : "toggle")})");
+    }
+
+    void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != PowerModes.Resume) return;
+        Log.Info("resumed from sleep; reinstalling hooks");
+        try { _hotkeys.Install(); }
+        catch (InvalidOperationException ex) { Log.Error("hotkeys after resume", ex); }
     }
 
     void ShowApiKeyDialog()
@@ -49,6 +76,8 @@ sealed class TrayApp : ApplicationContext
     {
         if (disposing)
         {
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            _hotkeys.Dispose();
             _config.Dispose();
             _tray.Dispose();
         }
