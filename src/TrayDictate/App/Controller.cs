@@ -114,6 +114,7 @@ sealed class Controller
         _session = null;
         State = DictationState.Idle;
         _tray.SetState(TrayState.Idle);
+        _tray.SetTargetLabel(_targets.Describe());
         Log.Info("dictation stopped");
     }
 
