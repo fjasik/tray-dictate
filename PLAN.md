@@ -160,10 +160,11 @@ Hotkeys are swallowed, so F7 never reaches the app in front.
 
 
 # How a line break is typed into terminals.
-#   shift_enter     = Shift+Enter (Claude Code: new line without sending)
-#   backslash_enter = "\" then Enter (needs allow_enter = yes)
+#   auto            = Ctrl+J for Claude Code, Shift+Enter for PowerShell (tested)
+#   ctrl_j          = Ctrl+J
+#   shift_enter     = Shift+Enter (NOT safe in Claude Code: it sends)
 #   enter           = plain Enter (needs allow_enter = yes)
-# newline = shift_enter
+# newline = auto
 
 # Allow the tool to press a plain Enter at all. With "no", it can never send a message.
 # allow_enter = no
@@ -363,17 +364,18 @@ Dropped: `tray-dictate here`. Maybe later: a crosshair mouse picker, if it comes
 
 **Pins survive restarts, always.** A pin is saved as a rule (program + folder, plus the tab title if that's needed to tell panes apart) in `%APPDATA%\TrayDictate\state.json`. While the pinned process is running, it's targeted directly. After it exits, or after a restart, the rule picks the newest matching console, e.g. the next Claude session in that folder. If nothing matches, the text goes to the window active at F7 and the banner says so. A pin lasts until Unpin.
 
-### 7.3 Finding the exact Windows Terminal pane (Phase 0)
+### 7.3 Finding the exact Windows Terminal pane (option A confirmed in Phase 0)
 Each pane is a separate console. Writing to it is simple once we know **a process ID inside that pane**. Mapping "the pane I clicked" to that process:
 - **A. Match screen text.** Read the pane's visible text through Windows' accessibility interface (UI Automation), read each candidate console's screen buffer, and pick the match.
-- **B. Window ownership + title.** Each pane's console window is owned by the Windows Terminal window, which narrows it to one Terminal window. The pane title from UI Automation, matched against each console's title, picks the pane. Weak when two panes share a title.
+- ~~**B. Title match.**~~ Dropped: tab titles differ from console titles (Phase 0). Window ownership is still used to narrow candidates to one Terminal window.
 - **C. Fallback:** take the window only, or use the most recently active console process in that window.
 
 Candidates: processes attached to a console, grouped by console. Prefer the deepest process (the shell or `claude`).
 
 ### 7.4 Writing into a console
 - Attach to the console, write Unicode key events (down/up pairs), detach. All console writes share one lock, because attaching affects the whole process.
-- **Line breaks:** `shift_enter` by default, an Enter key event with the Shift flag. Phase 0 must confirm Claude Code inside Windows Terminal sees it as Shift+Enter. In PowerShell (PSReadLine), Shift+Enter adds a line without running it. In `cmd`, it would run the line; the README warns about this.
+- **Line breaks:** `newline = auto` picks per program: **Ctrl+J** for Claude Code (Phase 0: Shift+Enter written into the console arrives as plain Enter and *sends*), **Shift+Enter** for PowerShell (adds a line, nothing runs). Other programs get Ctrl+J. `cmd` has no multi-line input; the README warns about this.
+- **Process names** are matched by prefix: Claude Code runs as `claude.exe.old.<n>` while it updates itself.
 - **Plain Enter** can only be sent when `allow_enter = yes`. This is enforced in one place (the delivery layer), so no other code path can bypass it.
 
 ---
