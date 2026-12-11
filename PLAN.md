@@ -158,8 +158,6 @@ Hotkeys are swallowed, so F7 never reaches the app in front.
 # Several matches -> the one you used most recently.
 # target = active
 
-# Remember a pinned target across restarts (as a rule built from the pin).
-# remember_pin = yes
 
 # How a line break is typed into terminals.
 #   shift_enter     = Shift+Enter (Claude Code: new line without sending)
@@ -336,24 +334,25 @@ With `fillers ≠ remove`, words matching `um|uh|erm|er|hmm|mm` (Scribe's spelli
 
 If writing to a console fails, it falls back to the clipboard. If the target is gone, the text goes to the clipboard and a balloon says so.
 
-### 7.2 Choosing a target (draft, being decided)
+### 7.2 Choosing a target (decided)
 
-The text goes to, in order: **the pin**, if one is set and still running; otherwise the config's **`target` rule**; otherwise the **window active when F7 was pressed**.
+The text goes to, in order: **the pin**, if one is set; otherwise the config's **`target` rule**; otherwise the **window active when F7 was pressed** (default).
 
-**Ways to set a pin:**
-| # | How | Where | Notes |
-|---|---|---|---|
-| 1 | **Pin current**: press Ctrl+F7 while in the pane | hotkey + menu | Uses the focused pane, worked out as in §7.3. No crosshair needed |
-| 2 | **Pick with mouse…**: crosshair overlay, the window or pane under the cursor is highlighted, click to pin, Esc to cancel | menu | Same pane lookup (§7.3), for a pane that isn't focused |
-| 3 | **Pick from list**: menu entries for open terminal sessions, built when the menu opens: `claude — huddle-beacon · WT tab 2 · pane 1 · C:\code\huddle` | menu | Always works. Labels come from the console title, folder and program |
-| 4 | **`tray-dictate here`**: run the exe with `here` inside the pane. It tells the running instance "this console" over a local pipe | command line | Exact, no guessing. Can be put in a shell profile or a Claude Code startup command |
-| 5 | **Config rule** `target = process:claude & folder:C:\code\huddle` | config | Survives restarts and new sessions. Matched fresh on each F7 |
+**Ways to set a pin (v1):**
+| # | How | Notes |
+|---|---|---|
+| 1 | **Pin current**: Ctrl+F7 in the pane, or **Choose target → Pin a pane…** | The menu route shows a **hint banner** (below). You click into a pane, and the next pane or window that gets focus is pinned. Ctrl+F7 pins the focused pane straight away. Pane lookup per §7.3 |
+| 2 | **Pick from list**: menu entries built when the menu opens, e.g. `claude — huddle-beacon · tab 2 · pane 1 · C:\code\huddle` | Always works, needs no pane lookup |
+| 3 | **Config rule** `target = process:claude & folder:C:\code\huddle` | Matched fresh on each F7 |
+
+Dropped: `tray-dictate here`. Maybe later: a crosshair mouse picker, if it comes almost free with the pane lookup.
+
+**Hint banner:** a small, topmost bar centred at the top of the main screen, that doesn't take focus. It says **"Click the pane or window TrayDictate should type into · Esc to cancel"**. After the click it says **"Pinned: claude — huddle-beacon (tab 2, pane 1)"** for 2 s, then fades. It cancels itself after 20 s. The same bar confirms Ctrl+F7 and Unpin. It replaces balloons for target feedback.
 
 **Choose target ▸ submenu:**
 ```
 ✓ Follow active window          (no pin; config rule applies if set)
-  Pin current pane       Ctrl+F7
-  Pick with mouse…
+  Pin a pane…            Ctrl+F7
   ── Terminal sessions ──
   claude — huddle-beacon · tab 2 · pane 1
   claude — Pingvault · tab 3
@@ -362,9 +361,7 @@ The text goes to, in order: **the pin**, if one is set and still running; otherw
   Unpin                  Ctrl+Shift+F7
 ```
 
-**Pin lifetime:** a pin points at a specific process, so it ends when that process exits. With `remember_pin = yes`, pinning also saves a rule (program + folder) to a separate state file, so the target survives restarts and new Claude sessions in the same folder.
-
-**Feedback when pinning:** the pinned pane's window flashes briefly in the taskbar, and a balloon says "Target: claude — huddle-beacon (tab 2, pane 1)". Nothing is typed into the pane.
+**Pins survive restarts, always.** A pin is saved as a rule (program + folder, plus the tab title if that's needed to tell panes apart) in `%APPDATA%\TrayDictate\state.json`. While the pinned process is running, it's targeted directly. After it exits, or after a restart, the rule picks the newest matching console, e.g. the next Claude session in that folder. If nothing matches, the text goes to the window active at F7 and the banner says so. A pin lasts until Unpin.
 
 ### 7.3 Finding the exact Windows Terminal pane (Phase 0)
 Each pane is a separate console. Writing to it is simple once we know **a process ID inside that pane**. Mapping "the pane I clicked" to that process:
@@ -431,11 +428,10 @@ Each phase ends with something you can **run and check**, gets pushed to `main`,
 | S1 `console-inject` | Attaching to a console and writing key events into it | "hello from tray" appears in Claude Code in a **split** Windows Terminal pane while a browser is in front, with nothing typed into the other pane |
 | S2 `shift-enter` | Line break without sending | Claude Code shows a line break and doesn't send. Also checked in pwsh and cmd |
 | S3 `pane-locate` | Focused or clicked pane → its process | Finds the right pane with option A (screen text) or B (title) from §7.3, in a tab split into 2+ panes |
-| S4 `here-pipe` | Pin from inside the pane | `spike here` in a pane passes its console identity to another process, which can then write to it. Also tried via Claude Code's `!` shell command |
-| S5 `scribe-live` | Live transcription | Mic → finished phrases on screen, with word timings and the `keyterms` list. Shows how Scribe spells "um" and "uh" |
-| S6 `tray-promote` | Always-visible tray icon | Setting `IsPromoted=1` puts the icon on the taskbar and it stays after Explorer restarts |
+| S4 `scribe-live` | Live transcription | Mic → finished phrases on screen, with word timings and the `keyterms` list. Shows how Scribe spells "um" and "uh" |
+| S5 `tray-promote` | Always-visible tray icon | Setting `IsPromoted=1` puts the icon on the taskbar and it stays after Explorer restarts |
 
-**Done when:** `spikes/RESULTS.md` records pass/fail and notes for each spike, and the plan is updated: which pane lookup to use, which ways of pinning stay in v1, and the Shift+Enter verdict.
+**Done when:** `spikes/RESULTS.md` records pass/fail and notes for each spike, and the plan is updated: which pane lookup to use and the Shift+Enter verdict.
 
 ### Phase 1: Skeleton + config, `v0.1.0`
 **Goal:** a tray app that runs and is configured, but doesn't dictate yet.
@@ -465,10 +461,11 @@ Each phase ends with something you can **run and check**, gets pushed to `main`,
 **Deliverables:**
 - `ConsoleTarget` (direct console writes, one shared lock, Unicode), the `newline` setting, and the `allow_enter` safeguard in one place.
 - Pane lookup (the winning option from Phase 0), the target resolver (pin → rule → active window), clipboard fallback.
-- The Choose target ▸ submenu: Follow active, Pin current (Ctrl+F7), Pick with mouse…, session list, Unpin. Plus `tray-dictate here`, if S4 passed.
-- Config `target` rules (`process:`, `title:`, `folder:`, `&`), `remember_pin` with the state file, pin feedback (flash + balloon), and handling for a target that's gone.
+- The Choose target ▸ submenu: Follow active, Pin a pane… (hint banner + click), Ctrl+F7, session list, Unpin.
+- The hint banner (topmost, never takes focus, auto-hides).
+- Config `target` rules (`process:`, `title:`, `folder:`, `&`), pins saved as rules in `state.json`, and handling for a target that's gone.
 
-**Done when:** with two Claude Code panes in a split tab, pinning pane 2 and dictating while browsing in Chrome puts all the text in pane 2, nothing in pane 1, and no Enter is ever sent. Each of the pin methods works. Closing the target gives a clipboard fallback + balloon. A `remember_pin` rule survives a restart.
+**Done when:** with two Claude Code panes in a split tab, pinning pane 2 and dictating while browsing in Chrome puts all the text in pane 2, nothing in pane 1, and no Enter is ever sent. Each of the pin methods works. Closing the target gives a clipboard fallback. A pin survives an app restart and picks up a new Claude session in the same folder.
 
 ### Phase 4: Text processing, `v0.4.0`
 **Goal:** dictated text comes out properly formatted.
