@@ -1,4 +1,3 @@
-using System.Windows.Automation;
 using TrayDictate.App;
 using TrayDictate.Platform;
 
@@ -22,7 +21,7 @@ static class PaneLocator
         var candidates = Consoles.All().Where(c => c.HostWindow == hwnd || Native.GetAncestor(c.HostWindow, 3) == hwnd).ToList();
         if (candidates.Count <= 1) return candidates.FirstOrDefault();
 
-        var paneText = FocusedPaneText();
+        var paneText = Uia.FocusedTerminalText();
         if (paneText == null) return null;
         var paneLines = Lines(paneText);
         var scored = candidates
@@ -33,19 +32,6 @@ static class PaneLocator
             .ToList();
         Log.Info($"pane match: {string.Join(", ", scored.Select(x => $"{ConsoleLabels.For(x.Session)}={x.Score:P0}"))}");
         return scored.Count > 0 && scored[0].Score >= MinScore ? scored[0].Session : null;
-    }
-
-    static string? FocusedPaneText()
-    {
-        try
-        {
-            var element = AutomationElement.FocusedElement;
-            while (element != null && element.Current.ClassName != "TermControl")
-                element = TreeWalker.ControlViewWalker.GetParent(element);
-            if (element == null || !element.TryGetCurrentPattern(TextPattern.Pattern, out var pattern)) return null;
-            return string.Join("\n", ((TextPattern)pattern).GetVisibleRanges().Select(r => r.GetText(-1)));
-        }
-        catch (ElementNotAvailableException) { return null; }
     }
 
     internal static HashSet<string> Lines(string text) =>

@@ -421,7 +421,8 @@ Candidates: processes attached to a console, grouped by console. Prefer the deep
 ## 10. Build and release
 
 - **Build:** `dotnet publish src/TrayDictate -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true`.
-  - The result is one exe of about 60–70 MB. No .NET install needed and no extra files beside it.
+  - The result is one exe of about 108 MB. No .NET install needed and no extra files beside it.
+  - It is deliberately uncompressed and untrimmed. Compression inflates every assembly into private memory: 54 MB vs 14 MB when idle, 72 vs 16 MB after dictating. Trimming isn't supported for WinForms, and in testing it silently broke transcription.
   - Native AOT, which would give a smaller compiled exe, isn't possible with WinForms.
 - **CI:** GitHub Actions (`windows-latest`). Build and test on every push to `main`. A `v*` tag publishes the exe to GitHub Releases.
 - **Workflow:** push straight to `main`.

@@ -128,6 +128,9 @@ sealed class Controller
         _tray.SetState(TrayState.Idle);
         _tray.SetTargetLabel(_targets.Describe());
         Log.Info("dictation stopped");
+        // Audio buffers and socket frames are garbage now and the app idles until the next F7: return the memory.
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
     void Deliver(ITarget target, IReadOnlyList<Output> outputs)

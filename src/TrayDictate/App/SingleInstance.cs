@@ -1,9 +1,12 @@
 namespace TrayDictate.App;
 
-/// <summary>One TrayDictate per user session; a second launch pings the first and exits.</summary>
+/// <summary>One TrayDictate per user session and settings folder; a second launch pings the first and exits.</summary>
 sealed class SingleInstance : IDisposable
 {
-    const string Name = @"Local\TrayDictate";
+    // A copy with its own TRAYDICTATE_HOME (tests, portable setups) gets its own lock.
+    static readonly string Name = Environment.GetEnvironmentVariable("TRAYDICTATE_HOME") is { Length: > 0 } home
+        ? $@"Local\TrayDictate-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(home.ToLowerInvariant())))[..16]}"
+        : @"Local\TrayDictate";
     readonly Mutex _mutex;
     readonly EventWaitHandle _ping;
     RegisteredWaitHandle? _wait;
