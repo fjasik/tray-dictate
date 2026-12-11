@@ -187,7 +187,8 @@ Hotkeys are swallowed, so F7 never reaches the app in front.
 # Only counted when said with a short pause before and after (like Dragon).
 # Say "literal" first to type the words instead, e.g. "literal new line".
 # enabled = yes
-# pause_required = 250ms
+# pause_before = 200ms
+# pause_after = 100ms
 # escape_word = literal
 
 [commands]
@@ -299,6 +300,8 @@ Checked against the API reference on 2026-12-11.
 - **Punctuation:** Scribe infers it from the speech itself. There are no spoken punctuation commands by default; users can add them in `[commands]`.
 - **Sending audio:** `input_audio_chunk` messages (`audio_base_64`, `commit:false`, `sample_rate:16000`) every 100–250 ms. The first chunk carries `previous_text`: up to 50 characters of the last text sent to this target.
 - **Receiving:** finished phrases with word timings go to the TextProcessor. In-progress text (`partial_transcript`) is shown only in the hover text. Errors (`auth_error`, `quota_exceeded`, `rate_limited`, `session_time_limit_exceeded`, …) put the icon in the error state and show a balloon.
+- **Background audio** (Phase 0): video or TV sound gets transcribed and can stop phrases ending (one phrase ran 33 s). Force a commit after `max_phrase` (default 10 s), and test `filter_background_audio` and `vad_threshold` in Phase 2.
+- **Polish:** with `language_code=en`, Polish comes out without diacritics. Test `secondary_languages=[pl]` against `auto` in Phase 2.
 - **Stopping:** an empty chunk with `commit:true`, wait up to 3 s for the last phrase, then close.
 - **Limits:** the server closes after 15 s with no messages, which doesn't matter because audio streams the whole time. A maximum session length exists but isn't documented; if a session ends, reconnect without losing the audio in between. The connection is opened per dictation.
 - **Pricing:** check the pricing page before the README states any numbers.
@@ -311,14 +314,14 @@ Checked against the API reference on 2026-12-11.
 For each finished phrase with word timings:
 1. Lowercase and strip punctuation for matching only. Scribe will hear "New line." with a capital and full stop.
 2. Find the longest matching `[commands]` phrase.
-3. It counts as a command only if there's a gap of at least `pause_required` before it (or it starts the phrase) **and** after it (or it ends the phrase).
+3. It counts as a command only if the gap before it is at least `pause_before` (or it starts the phrase) **and** either the gap after it is at least `pause_after`, Scribe put punctuation right after it, or it ends the phrase. These values come from measurements in Phase 0 (S4).
 4. The `escape_word` directly before it cancels it: the words are typed as spoken.
 5. Remove the punctuation Scribe added around the command, e.g. "items, new line." becomes `items` + line break.
 
 Actions: `text:"…"`, `newline`, `paragraph` (two newlines), `bullet` (newline + `- `), `numbered` (newline + `1. `, `2. `…, reset each dictation), `wrap:"x"` (toggle pairs), `key:Tab|Esc|…`, and `off` (disables a default). `key:Enter` is refused unless `allow_enter = yes`.
 
 ### 6.2 Fillers
-With `fillers ≠ remove`, words matching `um|uh|erm|er|hmm|mm` (Scribe's spelling to be checked in Phase 0) become nothing, ` — ` or `…`. Repeated fillers in a row collapse into one.
+With `fillers ≠ remove`, words matching `um|uh|erm|er|hmm|mm` become nothing, ` — ` or `…`. Scribe writes them as `Um,` `uh,` `mm,` (Phase 0), so the trailing comma goes too. Repeated fillers in a row collapse into one.
 
 ### 6.3 Spacing and capitals
 - One space between phrases. No space after `( [ "` or before `) ] " . , ? ! :`.
