@@ -88,6 +88,9 @@ ElevenLabs bills for the audio streamed while you dictate (see their pricing pag
 # Keep the tray icon always visible instead of in the hidden "^" overflow.
 # pin_tray_icon = yes
 
+# Play a short chime when dictation starts and stops.
+# sounds = yes
+
 # Write transcript text to the log file (for debugging). Off = only events.
 # log_transcripts = no
 

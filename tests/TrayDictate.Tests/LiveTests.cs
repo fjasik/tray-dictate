@@ -10,6 +10,15 @@ public class LiveTests
     static bool Enabled => Environment.GetEnvironmentVariable("TRAYDICTATE_LIVE") == "1";
 
     [Fact]
+    public async Task Account_lookup_returns_a_plan_line_or_nothing()
+    {
+        if (!Enabled) return;
+        var line = await ElevenLabsAccount.DescribeAsync(CredentialStore.Lookup().Key!);
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), "traydictate-account-line.txt"), line ?? "(hidden)");
+        Assert.True(line == null || line.StartsWith("Plan: "), line);
+    }
+
+    [Fact]
     public async Task Stored_key_is_accepted()
     {
         if (!Enabled) return;

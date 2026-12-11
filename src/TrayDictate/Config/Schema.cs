@@ -19,6 +19,7 @@ static class Schema
         new("general", "active_profile", "default", SettingKind.String, "Which [profile NAME] section to apply on top of these settings."),
         new("general", "start_with_windows", "no", SettingKind.Bool, "Start TrayDictate when you log in to Windows."),
         new("general", "pin_tray_icon", "yes", SettingKind.Bool, "Keep the tray icon always visible instead of in the hidden \"^\" overflow."),
+        new("general", "sounds", "yes", SettingKind.Bool, "Play a short chime when dictation starts and stops."),
         new("general", "log_transcripts", "no", SettingKind.Bool, "Write transcript text to the log file (for debugging). Off = only events."),
 
         new("elevenlabs", "model", "scribe_v2_realtime", SettingKind.Choice, "Speech-to-text model.", ["scribe_v2_realtime", "scribe_v3_live"]),

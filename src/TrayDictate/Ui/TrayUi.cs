@@ -9,6 +9,9 @@ namespace TrayDictate.Ui;
 sealed class TrayUi : IDisposable
 {
     readonly NotifyIcon _icon;
+    readonly ToolStripMenuItem _account = new() { Enabled = false, Visible = false };
+    readonly ToolStripMenuItem _usage = new() { Enabled = false, Visible = false };
+    readonly ToolStripSeparator _accountSeparator = new() { Visible = false };
     readonly ToolStripMenuItem _status = new("TrayDictate: Idle") { Enabled = false };
     readonly ToolStripMenuItem _target = new("Target: window in front") { Enabled = false };
     readonly ToolStripMenuItem _chooseTarget = new("Choose target");
@@ -19,6 +22,8 @@ sealed class TrayUi : IDisposable
     public event Action? ApiKeyRequested;
     /// <summary>Raised just before the target submenu opens, so its items can be rebuilt fresh.</summary>
     public event Action<ToolStripMenuItem>? TargetMenuOpening;
+    /// <summary>Raised as the menu opens, so the account and usage lines are current.</summary>
+    public event Action? MenuOpening;
 
     public TrayUi()
     {
@@ -26,8 +31,12 @@ sealed class TrayUi : IDisposable
         _chooseTarget.DropDownItems.Add(new ToolStripMenuItem("…") { Enabled = false });
         _chooseTarget.DropDownOpening += (_, _) => TargetMenuOpening?.Invoke(_chooseTarget);
 
+        menu.Opening += (_, _) => MenuOpening?.Invoke();
         menu.Items.AddRange(
         [
+            _account,
+            _usage,
+            _accountSeparator,
             _status,
             _target,
             new ToolStripSeparator(),
@@ -55,6 +64,20 @@ sealed class TrayUi : IDisposable
         };
         _tooltipDetail = detail ?? "";
         UpdateTooltip();
+    }
+
+    /// <summary>Top-of-menu info lines; null hides a line, and the separator goes when both are hidden.</summary>
+    public void SetInfoLines(string? account, string? usage)
+    {
+        Show(_account, account);
+        Show(_usage, usage);
+        _accountSeparator.Visible = account != null || usage != null;
+    }
+
+    static void Show(ToolStripMenuItem item, string? text)
+    {
+        item.Visible = text != null;
+        if (text != null) item.Text = text;
     }
 
     public void SetTargetLabel(string label)

@@ -19,6 +19,7 @@ sealed class Controller
     DictationSession? _session;
     // Where the previous dictation into each target ended, so the next one continues the spacing ("so. Hello").
     readonly Dictionary<string, Tail> _tails = [];
+    DateTime? _streamingSince;
 
     public DictationState State { get; private set; } = DictationState.Idle;
     public event Action? ApiKeyNeeded;
@@ -87,11 +88,13 @@ sealed class Controller
         try
         {
             Log.Info($"dictation started → {target.Label}");
+            _streamingSince = DateTime.Now;
             await session.StartAsync();
             if (_session == session && State == DictationState.Starting)
             {
                 State = DictationState.Recording;
                 _tray.SetState(TrayState.Recording);
+                if (settings.Sounds) Chime.PlayStart();
             }
         }
         catch (Exception e) when (e is Stt.ScribeException or OperationCanceledException or InvalidOperationException)
@@ -124,6 +127,10 @@ sealed class Controller
     void Finish(DictationSession session)
     {
         _session = null;
+        if (State == DictationState.Recording || State == DictationState.Finishing)
+            if (_settings().Sounds) Chime.PlayStop();
+        if (_streamingSince is { } since) Usage.Add(DateTime.Now - since);
+        _streamingSince = null;
         State = DictationState.Idle;
         _tray.SetState(TrayState.Idle);
         _tray.SetTargetLabel(_targets.Describe());

@@ -16,8 +16,6 @@ Not planned yet; picked up when there's time.
 ## Suggestions
 
 - **Undo last phrase:** a voice command ("scratch that") or hotkey that deletes the last delivered phrase. Terminals can take backspaces, and the app knows how much it typed.
-- **Usage meter:** minutes dictated today and this month in the tray tooltip, so the bill is never a surprise.
-- **Start and stop sounds:** a short click, for when you can't see the tray.
 - **Language by target:** a profile per target rule, e.g. Polish for one window and English everywhere else.
-- **Microphone level in the tray icon,** to catch a muted or wrong mic before a minute of talking is lost.
+- **Microphone level in the tray icon,** to catch a muted or wrong mic before a minute of talking is lost. Deferred: the icon is usually hidden in the overflow anyway.
 - **Code signing and a winget package,** to remove the SmartScreen warning and make installing a one-liner.

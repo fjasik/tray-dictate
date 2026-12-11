@@ -57,6 +57,7 @@ sealed class Settings
     public string ActiveProfile => Get<string>("general.active_profile");
     public bool StartWithWindows => Get<bool>("general.start_with_windows");
     public bool PinTrayIcon => Get<bool>("general.pin_tray_icon");
+    public bool Sounds => Get<bool>("general.sounds");
     public bool LogTranscripts => Get<bool>("general.log_transcripts");
 
     public string Model => Get<string>("elevenlabs.model");

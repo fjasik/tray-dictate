@@ -35,6 +35,7 @@ sealed class TrayApp : ApplicationContext
         _targets = new TargetResolver(_tray, _banner, () => _config.Current);
         _controller = new Controller(_tray, () => _config.Current, ui, _targets);
         _tray.TargetMenuOpening += BuildTargetMenu;
+        _tray.MenuOpening += RefreshAccountLines;
         _hotkeys.LeftClick += OnLeftClick;
         _controller.ApiKeyNeeded += ShowApiKeyDialog;
 
@@ -78,6 +79,25 @@ sealed class TrayApp : ApplicationContext
         Log.Info("resumed from sleep; reinstalling hooks");
         try { _hotkeys.Install(); }
         catch (InvalidOperationException ex) { Log.Error("hotkeys after resume", ex); }
+    }
+
+    string? _accountLine;
+    DateTime _accountCheckedAt;
+
+    void RefreshAccountLines()
+    {
+        var (key, _) = CredentialStore.Lookup();
+        _tray.SetInfoLines(key == null ? "No API key set" : _accountLine, Usage.Summary());
+        // Plan and credits change slowly; one lookup a minute at most, and the menu updates when it lands.
+        if (key == null || DateTime.Now - _accountCheckedAt < TimeSpan.FromMinutes(1)) return;
+        _accountCheckedAt = DateTime.Now;
+        _ = UpdateAccountAsync(key);
+    }
+
+    async Task UpdateAccountAsync(string key)
+    {
+        _accountLine = await Stt.ElevenLabsAccount.DescribeAsync(key);
+        _tray.SetInfoLines(_accountLine, Usage.Summary());
     }
 
     void BuildTargetMenu(ToolStripMenuItem menu)
