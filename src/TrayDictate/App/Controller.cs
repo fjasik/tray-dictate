@@ -17,6 +17,8 @@ sealed class Controller
     readonly SynchronizationContext _ui;
     readonly TargetResolver _targets;
     DictationSession? _session;
+    // Where the previous dictation into each target ended, so the next one continues the spacing ("so. Hello").
+    readonly Dictionary<string, char> _tails = [];
 
     public DictationState State { get; private set; } = DictationState.Idle;
     public event Action? ApiKeyNeeded;
@@ -61,7 +63,9 @@ sealed class Controller
         {
             var audioFile = Environment.GetEnvironmentVariable("TRAYDICTATE_TEST_AUDIO");
             IAudioSource audio = audioFile != null ? new WavFileSource(audioFile) : new MicrophoneSource(settings.Microphone);
-            session = new DictationSession(settings, key, audio, target, new TextProcessor(), _ui);
+            var text = new TextProcessor(settings, _tails.GetValueOrDefault(target.Label));
+            session = new DictationSession(settings, key, audio, target, text, _ui);
+            session.Text += _ => _tails[target.Label] = text.LastChar;
         }
         catch (InvalidOperationException e)
         {
