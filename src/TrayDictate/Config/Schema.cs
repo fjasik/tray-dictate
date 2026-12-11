@@ -33,7 +33,7 @@ static class Schema
         new("hotkeys", "mode", "toggle", SettingKind.Choice, "toggle = press to start, press to stop.  hold = talk while the key is held.", ["toggle", "hold"]),
 
         new("recording", "microphone", "", SettingKind.String, "Microphone name (or part of it). Empty = the Windows default input device."),
-        new("recording", "max_duration", "1m", SettingKind.Duration, "Hard limit for one dictation, whatever is heard (a TV never counts as silence,\nso this is the safety net against a forgotten hotkey). 0 = unlimited.", Min: 0, Max: 86400),
+        new("recording", "max_duration", "5m", SettingKind.Duration, "Hard limit for one dictation, whatever is heard (a TV never counts as silence,\nso this is the safety net against a forgotten hotkey). 0 = unlimited.", Min: 0, Max: 86400),
         new("recording", "auto_stop_after_silence", "60s", SettingKind.Duration, "Stop automatically after this long without speech (avoids paying for silence).\n0 = never.", Min: 0, Max: 3600),
 
         new("output", "target", "active", SettingKind.Target, "Where text goes when nothing is pinned. Rules can be combined with \"&\":\n  active          = the window/pane in front when you press the dictate key\n  process:NAME    = a console running NAME           e.g. process:claude\n  title:PATTERN   = console title matches (* ?)      e.g. title:*huddle*\n  folder:PATH     = console's working folder         e.g. folder:C:\\code\\huddle\nSeveral matches -> the one used most recently. No match -> active."),

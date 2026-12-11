@@ -65,7 +65,7 @@ Punctuation comes from how you speak, so there's no need to say "comma". Add you
 
 ### Costs and safety limits
 
-ElevenLabs bills for the audio streamed while you dictate (see their pricing page). To avoid surprises, TrayDictate stops by itself after **1 minute** (`max_duration`; set `0` for no limit) and after **60 s without speech**. A TV or video playing in the background counts as speech, which is why the hard limit exists.
+ElevenLabs bills for the audio streamed while you dictate (see their pricing page). To avoid surprises, TrayDictate stops by itself after **5 minutes** (`max_duration`; set `0` for no limit) and after **60 s without speech**. A TV or video playing in the background counts as speech, which is why the hard limit exists.
 
 ## Configuration
 
@@ -131,7 +131,7 @@ ElevenLabs bills for the audio streamed while you dictate (see their pricing pag
 
 # Hard limit for one dictation, whatever is heard (a TV never counts as silence,
 # so this is the safety net against a forgotten hotkey). 0 = unlimited.
-# max_duration = 1m
+# max_duration = 5m
 
 # Stop automatically after this long without speech (avoids paying for silence).
 # 0 = never.
