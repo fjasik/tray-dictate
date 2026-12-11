@@ -10,8 +10,8 @@ static class Scribe
     public static async Task Run(int seconds, string[] keyterms)
     {
         var key = Environment.GetEnvironmentVariable("ELEVENLABS_API_KEY")
-                  ?? Environment.GetEnvironmentVariable("ELEVENLABS_API_KEY", EnvironmentVariableTarget.User)
-                  ?? throw new InvalidOperationException("ELEVENLABS_API_KEY not set");
+                  ?? ReadCredential("TrayDictate/ElevenLabs")
+                  ?? throw new InvalidOperationException("No key: set ELEVENLABS_API_KEY or the TrayDictate/ElevenLabs credential");
 
         var query = "model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad"
                   + "&vad_silence_threshold_secs=0.6&include_timestamps=true&language_code=en"
@@ -46,6 +46,23 @@ static class Scribe
         await ws.SendAsync(Encoding.UTF8.GetBytes(flush), WebSocketMessageType.Text, true, CancellationToken.None);
         await Task.WhenAny(receive, Task.Delay(3000));
         Console.WriteLine("done");
+    }
+
+    [System.Runtime.InteropServices.DllImport("advapi32", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    static extern bool CredReadW(string target, int type, int flags, out IntPtr cred);
+    [System.Runtime.InteropServices.DllImport("advapi32")] static extern void CredFree(IntPtr cred);
+
+    // Generic credential: the secret blob is the UTF-16 key, as cmdkey and CredWrite store it.
+    static string? ReadCredential(string target)
+    {
+        if (!CredReadW(target, 1, 0, out var p)) return null;
+        try
+        {
+            var size = System.Runtime.InteropServices.Marshal.ReadInt32(p, 32);
+            var blob = System.Runtime.InteropServices.Marshal.ReadIntPtr(p, 40);
+            return System.Runtime.InteropServices.Marshal.PtrToStringUni(blob, size / 2);
+        }
+        finally { CredFree(p); }
     }
 
     static async Task Receive(ClientWebSocket ws)

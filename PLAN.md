@@ -44,11 +44,13 @@ TrayDictate: Idle                  (status, greyed out)
 Target: claude — huddle (pinned)   (status, greyed out)
 ───────────────────
 Choose target          ▸  (see §7.2)
+Set API key…
 Configure…
 Help / About
 Exit
 ```
 - **Choose target ▸** opens the target submenu (§7.2).
+- **Set API key…** opens a small dialog: a masked text box, **Test & save**, and **Remove**. The key goes into Windows Credential Manager (§8.1), never into the config file.
 - **Configure…** opens the config file in the default editor (Notepad if none). Changes apply **as soon as you save**. If a line is invalid, a balloon shows the line number and the last valid config stays in use.
 - **Help / About** opens the GitHub page.
 - **Exit** quits.
@@ -66,8 +68,8 @@ Hotkeys are swallowed, so F7 never reaches the app in front.
 
 ### 2.4 First run
 1. Run `TrayDictate.exe`. The tray icon appears, and the app writes the default config to `%APPDATA%\TrayDictate\tray-dictate.conf`.
-2. No API key yet, so it opens the config with a balloon: "Paste your ElevenLabs API key into `api_key`, then save." `ELEVENLABS_API_KEY` from the environment works too.
-3. On save, it checks the key against ElevenLabs. Then: "Ready. Press F7 to dictate."
+2. No API key yet, so the **Set API key** dialog opens, with a link to the ElevenLabs API keys page.
+3. **Test & save** checks the key against ElevenLabs and stores it in Credential Manager. Then: "Ready. Press F7 to dictate."
 
 ### 2.5 Everyday use
 1. Focus a Claude Code pane (or pin one with Ctrl+F7) and press **F7**. The icon turns red.
@@ -121,8 +123,8 @@ Hotkeys are swallowed, so F7 never reaches the app in front.
 # log_transcripts = no
 
 [elevenlabs]
-# Your API key. Leave empty to use the ELEVENLABS_API_KEY environment variable.
-# api_key =
+# The API key is NOT set here: use the tray menu "Set API key…" (stored in
+# Windows Credential Manager), or the ELEVENLABS_API_KEY environment variable.
 
 # scribe_v2_realtime | scribe_v3_live
 # model = scribe_v2_realtime
@@ -382,6 +384,14 @@ Candidates: processes attached to a console, grouped by console. Prefer the deep
 
 ## 8. Platform details
 
+### 8.1 API key storage
+- **Where:** Windows Credential Manager, as a generic credential `TrayDictate/ElevenLabs` (calls `CredWrite`, `CredRead`, `CredDelete`). Encrypted per user by Windows, shown under Control Panel → Credential Manager → Windows Credentials, and removed there or via **Set API key… → Remove**.
+- **Lookup order:** the `ELEVENLABS_API_KEY` environment variable (for advanced users and CI), then Credential Manager.
+- **Never in the config file.** If an `api_key` line appears, the config is rejected with "API keys don't go here: use Set API key…", so a config pasted into a GitHub issue never leaks a key.
+- **Never logged.** Logs and error messages show at most `sk_…last4`.
+- **Checked when saved:** one cheap authenticated request; the dialog shows OK or ElevenLabs' error.
+
+
 - **Hotkeys:** low-level keyboard and mouse hooks. A key counts as pressed only when it wasn't already down (ignores key repeat). The hotkey is swallowed. Hooks are reinstalled after sleep. Admin windows can't be reached by hooks (a Windows limit), which the README documents.
 - **Start with Windows:** a per-user `HKCU\…\Run` registry entry, synced from `start_with_windows`.
 - **Pinned tray icon:** Windows 11 stores each tray icon's visibility per app under `HKCU\Control Panel\NotifyIconSettings\<id>` (`ExecutablePath`, `IsPromoted`). After the icon first appears, the app finds its own entry and sets `IsPromoted=1` when `pin_tray_icon = yes`. It only touches its own entry. If Explorer ignores the change, the app just logs it.
@@ -394,7 +404,7 @@ Candidates: processes attached to a console, grouped by console. Prefer the deep
 
 | Situation | What happens |
 |---|---|
-| No API key | F7 opens the config with a balloon pointing at `api_key` |
+| No API key | F7 opens the Set API key dialog |
 | Bad key, quota used up, rate limited | Error icon + balloon with the reason. Recording stops |
 | Network drop | Buffer audio, reconnect up to 3 times, then stop with an error. Text already sent stays |
 | Mic missing or in use | Error icon + balloon listing available microphones |
@@ -441,7 +451,7 @@ Each phase ends with something you can **run and check**, gets pushed to `main`,
 - `src/TrayDictate` (.NET 9 WinForms) and `tests/TrayDictate.Tests` (xUnit).
 - Tray icon (grey) and menu: status lines, Choose target ▸ (greyed out placeholder), Configure…, Help / About, Exit.
 - Config system: the settings table, the parser (`[section]`, `[profile NAME]`, `[keyterms]` last), writing the commented defaults, `tray-dictate.conf.defaults`, live reload, errors with line numbers.
-- API key from config or env var, checked on save. The no-key balloon opens the config.
+- The Set API key dialog with Credential Manager storage and an env var override. A key typed into the config is rejected with a pointer to the dialog. Key masking in logs.
 - `start_with_windows`, `pin_tray_icon`, single instance, rolling logs.
 - CI: build and test on push. The publish script makes the single-file exe.
 
