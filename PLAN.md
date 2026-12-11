@@ -41,24 +41,26 @@ The icon is set to always show on the taskbar instead of hiding behind the `^` a
 ### 2.2 Right-click menu
 ```
 TrayDictate: Idle                  (status, greyed out)
-Target: claude (WT tab 2, pane 1)  (status, greyed out)
+Target: claude — huddle (pinned)   (status, greyed out)
 ───────────────────
+Choose target          ▸  (see §7.2)
 Configure…
 Help / About
 Exit
 ```
+- **Choose target ▸** opens the target submenu (§7.2).
 - **Configure…** opens the config file in the default editor (Notepad if none). Changes apply **as soon as you save**. If a line is invalid, a balloon shows the line number and the last valid config stays in use.
 - **Help / About** opens the GitHub page.
 - **Exit** quits.
 
-Everything else is done with hotkeys or in the config.
+Everything else is in the config. There's no profile submenu; profiles exist in the config just in case.
 
 ### 2.3 Hotkeys (defaults, all configurable)
 | Key | Action |
 |---|---|
 | **F7** | Start/stop dictation (toggle mode), or hold to talk (hold mode) |
-| **Ctrl+F7** | Pin target: the cursor turns into a crosshair, click a window or pane. Esc cancels |
-| **Ctrl+Shift+F7** | Unpin, going back to "window active at start" |
+| **Ctrl+F7** | Pin the pane or window you're in right now (§7.2) |
+| **Ctrl+Shift+F7** | Unpin, going back to the configured default target |
 
 Hotkeys are swallowed, so F7 never reaches the app in front.
 
@@ -148,10 +150,16 @@ Hotkeys are swallowed, so F7 never reaches the app in front.
 # auto_stop_after_silence = 60s
 
 [output]
-# Where text goes when nothing is pinned:
-#   active          = the window in front when you pressed the dictate key
-#   process:NAME    = the newest console running NAME, e.g. process:claude
-# default_target = active
+# Where text goes when nothing is pinned. Rules can be combined with "&":
+#   active            = the window/pane in front when you press the dictate key
+#   process:NAME      = a console running NAME            e.g. process:claude
+#   title:PATTERN     = tab/console title matches (* ?)   e.g. title:*huddle*
+#   folder:PATH       = console's working folder           e.g. folder:C:\code\huddle
+# Several matches -> the one you used most recently.
+# target = active
+
+# Remember a pinned target across restarts (as a rule built from the pin).
+# remember_pin = yes
 
 # How a line break is typed into terminals.
 #   shift_enter     = Shift+Enter (Claude Code: new line without sending)
@@ -204,17 +212,17 @@ Hotkeys are swallowed, so F7 never reaches the app in front.
 # code off          = wrap:"`"
 # code block        = text:"```"
 
-[keyterms]
-# Words to recognise better (names, jargon). One per line.
-# Huddle
-# Pingwin
-# Claude
-
 # [profile polish]
 # elevenlabs.language = pl
 # text.fillers = ellipsis
+
+[keyterms]
+# Words to recognise better (names, jargon). One per line, no quotes.
+# Everything below this line is the word list.
+# ElevenLabs
+# Claude
 ```
-**Q:** `[keyterms]` ships with the example words commented out. Strangers shouldn't get "Pingwin" turned on, but uncommenting is one keystroke.
+`[keyterms]` is always the **last section**. Every line under it (except `#` comments) is one word or phrase, so you can paste in a list. Generic examples are commented out.
 
 ### 3.5 The config classes
 - `SettingDef<T>`: name, section, type, default, check, help text.
@@ -328,12 +336,35 @@ With `fillers ≠ remove`, words matching `um|uh|erm|er|hmm|mm` (Scribe's spelli
 
 If writing to a console fails, it falls back to the clipboard. If the target is gone, the text goes to the clipboard and a balloon says so.
 
-### 7.2 Choosing a target
-1. **Window active at start** (default, `default_target = active`).
-2. **Pick with the mouse** (Ctrl+F7): a crosshair overlay highlights the window or pane under the cursor; click to pin it.
-3. **By process name** (`default_target = process:claude`): the newest console running that program.
+### 7.2 Choosing a target (draft, being decided)
 
-A pin lasts until its process exits or you unpin.
+The text goes to, in order: **the pin**, if one is set and still running; otherwise the config's **`target` rule**; otherwise the **window active when F7 was pressed**.
+
+**Ways to set a pin:**
+| # | How | Where | Notes |
+|---|---|---|---|
+| 1 | **Pin current**: press Ctrl+F7 while in the pane | hotkey + menu | Uses the focused pane, worked out as in §7.3. No crosshair needed |
+| 2 | **Pick with mouse…**: crosshair overlay, the window or pane under the cursor is highlighted, click to pin, Esc to cancel | menu | Same pane lookup (§7.3), for a pane that isn't focused |
+| 3 | **Pick from list**: menu entries for open terminal sessions, built when the menu opens: `claude — huddle-beacon · WT tab 2 · pane 1 · C:\code\huddle` | menu | Always works. Labels come from the console title, folder and program |
+| 4 | **`tray-dictate here`**: run the exe with `here` inside the pane. It tells the running instance "this console" over a local pipe | command line | Exact, no guessing. Can be put in a shell profile or a Claude Code startup command |
+| 5 | **Config rule** `target = process:claude & folder:C:\code\huddle` | config | Survives restarts and new sessions. Matched fresh on each F7 |
+
+**Choose target ▸ submenu:**
+```
+✓ Follow active window          (no pin; config rule applies if set)
+  Pin current pane       Ctrl+F7
+  Pick with mouse…
+  ── Terminal sessions ──
+  claude — huddle-beacon · tab 2 · pane 1
+  claude — Pingvault · tab 3
+  pwsh — C:\Users\Pingwin\code
+  ──
+  Unpin                  Ctrl+Shift+F7
+```
+
+**Pin lifetime:** a pin points at a specific process, so it ends when that process exits. With `remember_pin = yes`, pinning also saves a rule (program + folder) to a separate state file, so the target survives restarts and new Claude sessions in the same folder.
+
+**Feedback when pinning:** the pinned pane's window flashes briefly in the taskbar, and a balloon says "Target: claude — huddle-beacon (tab 2, pane 1)". Nothing is typed into the pane.
 
 ### 7.3 Finding the exact Windows Terminal pane (Phase 0)
 Each pane is a separate console. Writing to it is simple once we know **a process ID inside that pane**. Mapping "the pane I clicked" to that process:
@@ -388,15 +419,74 @@ Candidates: processes attached to a console, grouped by console. Prefer the deep
 
 ---
 
-## 12. Phases
+## 12. Phased plan
 
-| # | Phase | Done when |
+Each phase ends with something you can **run and check**, gets pushed to `main`, and is tagged when the "Done when" list passes. Later phases depend on earlier ones, in order. Phase 2 is the first one useful day to day.
+
+### Phase 0: Spikes (prove the risky parts)
+**Goal:** find out, before building the app, whether background typing and pane lookup work.
+**Deliverables** (in `spikes/`, small console programs, not shipped):
+| Spike | Proves | Pass if |
 |---|---|---|
-| 0 | **Spikes** (`spikes/`) | (a) Text written into Claude Code in a split Windows Terminal pane while a browser is in front. (b) Shift+Enter becomes a line break in Claude Code. (c) The clicked pane is found with option A or B. (d) Live transcription from the mic with word timings, plus how Scribe spells fillers. (e) The always-visible icon setting sticks |
-| 1 | **Skeleton + config** | Tray icon and 3-item menu, config system with tests, live reload, API key check, start with Windows, single instance, logs |
-| 2 | **Hotkeys + audio** | F7 toggle and hold, Ctrl+F7 picking, mouse buttons, icon states, auto-stop on silence, mic choice |
-| 3 | **Transcription + text** | Live phrases from Scribe, the TextProcessor with tests, fillers, keyterms, profiles |
-| 4 | **Delivery** | Console writes, the clipboard fallback, the `allow_enter` safeguard, all three ways to choose a target |
-| 5 | **Release** | README (GIF, setup, generated settings reference, FAQ), CI, `v0.1.0` |
+| S1 `console-inject` | Attaching to a console and writing key events into it | "hello from tray" appears in Claude Code in a **split** Windows Terminal pane while a browser is in front, with nothing typed into the other pane |
+| S2 `shift-enter` | Line break without sending | Claude Code shows a line break and doesn't send. Also checked in pwsh and cmd |
+| S3 `pane-locate` | Focused or clicked pane → its process | Finds the right pane with option A (screen text) or B (title) from §7.3, in a tab split into 2+ panes |
+| S4 `here-pipe` | Pin from inside the pane | `spike here` in a pane passes its console identity to another process, which can then write to it. Also tried via Claude Code's `!` shell command |
+| S5 `scribe-live` | Live transcription | Mic → finished phrases on screen, with word timings and the `keyterms` list. Shows how Scribe spells "um" and "uh" |
+| S6 `tray-promote` | Always-visible tray icon | Setting `IsPromoted=1` puts the icon on the taskbar and it stays after Explorer restarts |
 
-If spike (c) fails, the mouse picker only identifies the window, and the target pane is chosen by `process:NAME` or the most recently active pane.
+**Done when:** `spikes/RESULTS.md` records pass/fail and notes for each spike, and the plan is updated: which pane lookup to use, which ways of pinning stay in v1, and the Shift+Enter verdict.
+
+### Phase 1: Skeleton + config, `v0.1.0`
+**Goal:** a tray app that runs and is configured, but doesn't dictate yet.
+**Deliverables:**
+- `src/TrayDictate` (.NET 9 WinForms) and `tests/TrayDictate.Tests` (xUnit).
+- Tray icon (grey) and menu: status lines, Choose target ▸ (greyed out placeholder), Configure…, Help / About, Exit.
+- Config system: the settings table, the parser (`[section]`, `[profile NAME]`, `[keyterms]` last), writing the commented defaults, `tray-dictate.conf.defaults`, live reload, errors with line numbers.
+- API key from config or env var, checked on save. The no-key balloon opens the config.
+- `start_with_windows`, `pin_tray_icon`, single instance, rolling logs.
+- CI: build and test on push. The publish script makes the single-file exe.
+
+**Done when:** the published exe runs on a clean user profile, writes the config, and applies edits on save. A bad line shows its line number. A wrong key shows an error. Exit leaves no process behind. Config tests pass, including that the written defaults re-parse to the defaults.
+
+### Phase 2: Dictation MVP, `v0.2.0` (first usable version)
+**Goal:** F7 → talk → text appears in the window in front.
+**Deliverables:**
+- Keyboard and mouse hooks, F7 toggle and hold modes, key swallowing, ignoring key repeat, hooks reinstalled after sleep.
+- Audio capture (NAudio, 16 kHz mono), mic choice, silence auto-stop.
+- The ElevenLabs Scribe realtime connection (pause-based phrases, word timings, keyterms, language, model), a clean stop, error mapping.
+- Basic text joining (spaces between phrases) → **clipboard paste into the window active at start**, with clipboard restore.
+- Icon states (grey, red, yellow, "!"). Live in-progress text in the hover text.
+
+**Done when:** dictating 2 minutes into Notepad and into a focused Claude Code pane gives punctuated text phrase by phrase. Hold mode works. Pulling the mic out or using a bad key gives a readable error. Silence auto-stops after `auto_stop_after_silence`.
+
+### Phase 3: Background delivery + targets, `v0.3.0`
+**Goal:** text goes into a chosen terminal pane while you work in another window.
+**Deliverables:**
+- `ConsoleTarget` (direct console writes, one shared lock, Unicode), the `newline` setting, and the `allow_enter` safeguard in one place.
+- Pane lookup (the winning option from Phase 0), the target resolver (pin → rule → active window), clipboard fallback.
+- The Choose target ▸ submenu: Follow active, Pin current (Ctrl+F7), Pick with mouse…, session list, Unpin. Plus `tray-dictate here`, if S4 passed.
+- Config `target` rules (`process:`, `title:`, `folder:`, `&`), `remember_pin` with the state file, pin feedback (flash + balloon), and handling for a target that's gone.
+
+**Done when:** with two Claude Code panes in a split tab, pinning pane 2 and dictating while browsing in Chrome puts all the text in pane 2, nothing in pane 1, and no Enter is ever sent. Each of the pin methods works. Closing the target gives a clipboard fallback + balloon. A `remember_pin` rule survives a restart.
+
+### Phase 4: Text processing, `v0.4.0`
+**Goal:** dictated text comes out properly formatted.
+**Deliverables:**
+- Voice commands with pause detection, the escape word, punctuation cleanup around commands, and all action types (`text`, `newline`, `paragraph`, `bullet`, `numbered`, `wrap`, `key`, `off`).
+- Filler handling (`remove`, `keep`, `dash`, `ellipsis`), with fillers kept in the transcript when not removing.
+- Spacing rules and `smart_case`.
+- Profiles applied at the start of each dictation. Keyterms reloaded mid-session with `update_keyterms`.
+- Recorded Scribe sessions saved as test data. Unit tests for each rule.
+
+**Done when:** dictating "shopping list, next item eggs, next item milk, new paragraph, italics on, done, italics off" gives a dash list and `*done*`. "literal new line" types the words. Saying "a new line of products" in one breath stays as words. Each filler mode does what it says. All TextProcessor tests pass.
+
+### Phase 5: Hardening, `v0.5.0`
+**Goal:** it survives daily use.
+**Deliverables:** reconnect with buffered audio (3 tries), handling the session time limit, picking up config changes mid-dictation, recovery after sleep and resume, retries when the clipboard is locked, a log review (no transcript text by default), and a pass over all the error balloons.
+**Done when:** the manual checklist in §11 passes, including losing Wi-Fi mid-dictation, sleep and resume, editing the config while recording, and an 8-hour session without leaking memory or file handles.
+
+### Phase 6: Release, `v1.0.0`
+**Goal:** a stranger can download it and get it working.
+**Deliverables:** a README (what it is, GIF, download, first run, generated settings reference, the commands table, pinning a target, FAQ covering SmartScreen, admin windows, `cmd` with Shift+Enter, and cost), a CI release workflow (a `v*` tag publishes the exe to GitHub Releases), and an icon set.
+**Done when:** a fresh Windows 11 user (or VM) goes from the README to dictating into Claude Code in under 5 minutes.
