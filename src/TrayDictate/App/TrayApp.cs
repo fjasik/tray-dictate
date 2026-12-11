@@ -68,6 +68,12 @@ sealed class TrayApp : ApplicationContext
 
     void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
+        if (e.Mode == PowerModes.Suspend)
+        {
+            Log.Info("suspending; stopping any dictation");
+            _ = _controller.StopIfRunningAsync();
+            return;
+        }
         if (e.Mode != PowerModes.Resume) return;
         Log.Info("resumed from sleep; reinstalling hooks");
         try { _hotkeys.Install(); }

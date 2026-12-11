@@ -20,7 +20,7 @@ sealed class MicrophoneSource : IAudioSource
 
     public MicrophoneSource(string nameFilter)
     {
-        if (WaveInEvent.DeviceCount == 0) throw new InvalidOperationException("No microphone found.");
+        if (WaveInEvent.DeviceCount == 0) throw new InvalidOperationException("No microphone found. Plug one in, or check Windows sound settings.");
         _wave = new WaveInEvent
         {
             WaveFormat = new WaveFormat(Stt.ScribeRealtimeClient.SampleRate, 16, 1),
@@ -44,8 +44,22 @@ sealed class MicrophoneSource : IAudioSource
         throw new InvalidOperationException($"No microphone matching \"{filter}\". Available: {string.Join(", ", names)}");
     }
 
-    public void Start() => _wave.StartRecording();
-    public void Stop() => _wave.StopRecording();
+    public void Start()
+    {
+        try { _wave.StartRecording(); }
+        catch (NAudio.MmException e)
+        {
+            // Typically: the device was unplugged, is exclusively in use, or microphone access is off in Windows privacy settings.
+            throw new InvalidOperationException($"Can't open the microphone ({e.Result}). Check it's plugged in and that microphone access is on in Windows Settings > Privacy.");
+        }
+    }
+
+    public void Stop()
+    {
+        try { _wave.StopRecording(); }
+        catch (NAudio.MmException) { }
+    }
+
     public void Dispose() => _wave.Dispose();
 }
 

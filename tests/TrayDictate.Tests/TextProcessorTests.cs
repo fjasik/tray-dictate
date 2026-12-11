@@ -22,11 +22,12 @@ public class TextProcessorTests
         return new Phrase(string.Join(' ', words.Select(w => w.Text)), words);
     }
 
-    static string Run(string config, params string[] phrases) => Run(config, '\0', phrases);
+    static string Run(string config, params string[] phrases) => Run(config, default, phrases);
 
-    static string Run(string config, char tail, params string[] phrases)
+    static string Run(string config, Tail tail, params string[] phrases) => Run(new TextProcessor(Settings.Build(ConfigParser.Parse(config)), tail), phrases);
+
+    static string Run(TextProcessor processor, params string[] phrases)
     {
-        var processor = new TextProcessor(Settings.Build(ConfigParser.Parse(config)), tail);
         return string.Concat(phrases.SelectMany(p => processor.Process(P(p))).Select(o => o switch
         {
             TextOut x => x.Text,
@@ -123,7 +124,15 @@ public class TextProcessorTests
 
     [Fact]
     public void Continues_after_an_earlier_dictation_with_a_space() =>
-        Assert.Equal(" Hello again.", Run("", '.', "Hello again."));
+        Assert.Equal(" Hello again.", Run("", new Tail('.', true, false), "Hello again."));
+
+    [Fact]
+    public void A_new_dictation_after_a_bullet_fills_that_bullet()
+    {
+        var first = new TextProcessor(Settings.Defaults);
+        Run(first, "Shopping list, | next item");
+        Assert.Equal("Eggs", Run(new TextProcessor(Settings.Defaults, first.End), "eggs"));
+    }
 
     [Fact]
     public void Capitalises_after_a_new_line() =>

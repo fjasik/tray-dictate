@@ -5,6 +5,9 @@ using TrayDictate.Stt;
 
 namespace TrayDictate.Text;
 
+/// <summary>Where a dictation left off in a target: what was typed last and whether the next word starts a sentence.</summary>
+readonly record struct Tail(char LastChar, bool SentenceStart, bool NoSpaceNext);
+
 /// <summary>
 /// Turns committed phrases into outputs for one dictation: voice commands (only when set off by pauses,
 /// Dragon-style), filler handling, spacing between phrases, and capitalisation.
@@ -32,8 +35,8 @@ sealed class TextProcessor
     bool _emittedAny;
     int _number;
 
-    /// <param name="previousTail">Last character typed into this target by an earlier dictation ('\0' if none).</param>
-    public TextProcessor(Settings settings, char previousTail = '\0')
+    /// <param name="previous">Where an earlier dictation into this target ended (default: nothing typed yet).</param>
+    public TextProcessor(Settings settings, Tail previous = default)
     {
         _settings = settings;
         _commands = settings.VoiceCommands
@@ -41,12 +44,13 @@ sealed class TextProcessor
             : [];
         _longestCommand = _commands.Count > 0 ? _commands[0].Words.Length : 0;
         _keyterms = new HashSet<string>(settings.Keyterms.SelectMany(k => k.Split(' ')), StringComparer.OrdinalIgnoreCase);
-        _last = previousTail;
-        _sentenceStart = previousTail is '\0' or '\n' or '.' or '?' or '!';
+        _last = previous.LastChar;
+        _sentenceStart = previous.LastChar == '\0' || previous.SentenceStart;
+        _noSpaceNext = previous.NoSpaceNext;
     }
 
-    /// <summary>The last character emitted, so the next dictation into the same target can continue the spacing.</summary>
-    public char LastChar => _last;
+    /// <summary>Where this dictation ended, so the next one into the same target continues the spacing and capitals.</summary>
+    public Tail End => new(_last, _sentenceStart, _noSpaceNext);
 
     public IReadOnlyList<Output> Process(Phrase phrase)
     {

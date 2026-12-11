@@ -18,7 +18,7 @@ sealed class Controller
     readonly TargetResolver _targets;
     DictationSession? _session;
     // Where the previous dictation into each target ended, so the next one continues the spacing ("so. Hello").
-    readonly Dictionary<string, char> _tails = [];
+    readonly Dictionary<string, Tail> _tails = [];
 
     public DictationState State { get; private set; } = DictationState.Idle;
     public event Action? ApiKeyNeeded;
@@ -65,7 +65,7 @@ sealed class Controller
             IAudioSource audio = audioFile != null ? new WavFileSource(audioFile) : new MicrophoneSource(settings.Microphone);
             var text = new TextProcessor(settings, _tails.GetValueOrDefault(target.Label));
             session = new DictationSession(settings, key, audio, target, text, _ui);
-            session.Text += _ => _tails[target.Label] = text.LastChar;
+            session.Text += _ => _tails[target.Label] = text.End;
         }
         catch (InvalidOperationException e)
         {
@@ -94,14 +94,22 @@ sealed class Controller
                 _tray.SetState(TrayState.Recording);
             }
         }
-        catch (Exception e) when (e is Stt.ScribeException or OperationCanceledException)
+        catch (Exception e) when (e is Stt.ScribeException or OperationCanceledException or InvalidOperationException)
         {
             await session.StopAsync();
             if (_session != session) return;
             Finish(session);
-            Fail(e is Stt.ScribeException se ? se.Message : "ElevenLabs didn't answer in time.");
+            Fail(e switch
+            {
+                Stt.ScribeException se => se.Message,
+                InvalidOperationException ie => ie.Message,
+                _ => "ElevenLabs didn't answer in time.",
+            });
         }
     }
+
+    /// <summary>Stops any running dictation, e.g. before the PC sleeps.</summary>
+    public Task StopIfRunningAsync() => State == DictationState.Idle ? Task.CompletedTask : StopAsync();
 
     async Task StopAsync()
     {
